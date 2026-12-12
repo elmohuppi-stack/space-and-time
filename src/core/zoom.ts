@@ -19,7 +19,25 @@ export interface ZoomOptions {
   wheelSpeed?: number;
   /** damping per frame for the pan inertia */
   damping?: number;
+  /** log values the tour visits, in any order; it glides from one to the next */
+  stations?: number[];
+  /** seconds the tour rests on each station */
+  dwell?: number;
+  /** called when a tour ends, whether it ran out or the user took over */
+  onTourEnd?: () => void;
 }
+
+interface Tour {
+  stops: number[];
+  index: number;
+  phase: 'glide' | 'dwell';
+  elapsed: number;
+  from: number;
+  duration: number;
+  half: number;
+}
+
+const smooth = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
  * Input handling for a logarithmic axis: wheel zoom that keeps the value under
@@ -34,7 +52,7 @@ export class ZoomController {
   private velocity = 0; // decades per second
   private lastFrame = 0;
   private raf = 0;
-  private tourRate = 0;
+  private tour: Tour | null = null;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private pinch: { distance: number; mid: number; window: DecadeWindow } | null = null;
   private drag: { x: number; t: number; center: number } | null = null;
@@ -95,9 +113,8 @@ export class ZoomController {
     const dt = this.lastFrame ? Math.min(0.05, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
 
-    if (this.tourRate !== 0) {
-      this.set({ center: this.window.center + this.tourRate * dt, half: this.window.half });
-      if (this.window.center >= this.opts.axis.max - this.window.half * 0.01) this.stopTour();
+    if (this.tour) {
+      this.stepTour(dt);
     } else if (Math.abs(this.velocity) > 0.002 && !this.drag) {
       this.set({ center: this.window.center + this.velocity * dt, half: this.window.half });
       this.velocity *= Math.pow(this.damping, dt * 60);
@@ -213,8 +230,8 @@ export class ZoomController {
         this.jumpTo(this.opts.axis.max);
         break;
       case ' ':
-        if (this.tourRate === 0) this.startTour(1);
-        else this.stopTour();
+        if (this.tour) this.stopTour();
+        else this.startTour();
         break;
       default:
         return;
@@ -231,25 +248,78 @@ export class ZoomController {
     this.set({ center: logValue, half: Math.min(this.window.half, this.opts.axis.decades / 6) });
   }
 
-  /** move along the axis at a constant number of decades per second */
-  startTour(decadesPerSecond = 1): void {
+  /**
+   * Fly from station to station instead of crawling along the axis: ease out of one,
+   * ease into the next, rest there. On a 150-decade axis most of the way is empty, so
+   * the time is spent on the stations and the gaps are crossed quickly and softly.
+   */
+  startTour(): void {
+    const stops = this.stops();
+    const next = stops.findIndex((log) => log > this.window.center + 0.05);
+    if (next < 0) return;
+    this.beginTour(stops, next, this.window.half);
+  }
+
+  /** start at the first station with a readable window, then travel */
+  runTour(half = 2.4): void {
+    const stops = this.stops();
+    if (stops.length === 0) return;
+    this.set({ center: stops[0], half });
+    this.beginTour(stops, 0, half, 'dwell');
+    // the opening pose only needs a beat, nobody wants to stare at the first station
+    if (this.tour) this.tour.elapsed = Math.max(0, (this.opts.dwell ?? 2) - 0.7);
+  }
+
+  private stops(): number[] {
+    const sorted = [...(this.opts.stations ?? [])].sort((a, b) => a - b);
+    // stations closer than a few hundredths of a decade are one stop on screen
+    return sorted.filter((log, i) => i === 0 || log - sorted[i - 1] > 0.05);
+  }
+
+  private beginTour(stops: number[], index: number, half: number, phase: 'glide' | 'dwell' = 'glide'): void {
     this.velocity = 0;
-    this.tourRate = decadesPerSecond;
+    this.tour = { stops, index, phase, elapsed: 0, from: this.window.center, duration: 0, half };
+    if (phase === 'glide') this.aimTour(this.tour);
     this.dirty = true;
   }
 
-  /** start at the beginning of the axis with a readable window, then travel */
-  runTour(decadesPerSecond = 1, half = 3): void {
-    this.set({ center: this.opts.axis.min + half, half });
-    this.startTour(decadesPerSecond);
+  private aimTour(tour: Tour): void {
+    const distance = Math.abs(tour.stops[tour.index] - tour.from);
+    tour.phase = 'glide';
+    tour.elapsed = 0;
+    tour.duration = Math.min(3, 0.8 + 0.55 * Math.sqrt(distance));
+  }
+
+  private stepTour(dt: number): void {
+    const tour = this.tour;
+    if (!tour) return;
+    tour.elapsed += dt;
+    const target = tour.stops[tour.index];
+    if (tour.phase === 'glide') {
+      const t = Math.min(1, tour.elapsed / tour.duration);
+      // the view breathes out in the middle of a long flight, so the jump reads as travel
+      const breath = 1 + 0.3 * Math.sin(Math.PI * t) * Math.min(1, Math.abs(target - tour.from) / 4);
+      this.set({ center: tour.from + (target - tour.from) * smooth(t), half: tour.half * breath });
+      if (t >= 1) {
+        tour.phase = 'dwell';
+        tour.elapsed = 0;
+      }
+    } else if (tour.elapsed >= (this.opts.dwell ?? 2)) {
+      tour.from = target;
+      tour.index += 1;
+      if (tour.index >= tour.stops.length) this.stopTour();
+      else this.aimTour(tour);
+    }
   }
 
   stopTour(): void {
-    this.tourRate = 0;
+    if (!this.tour) return;
+    this.tour = null;
+    this.opts.onTourEnd?.();
   }
 
   get touring(): boolean {
-    return this.tourRate !== 0;
+    return this.tour !== null;
   }
 
   /** jump so that a given log value sits in the middle, used by the station list */

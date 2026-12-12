@@ -178,6 +178,7 @@ export class AxisView {
     let bubbleShown = false;
     const taken: { x: number; half: number }[] = [];
     if (!markMode && options.bodies) this.ensureBodies(items);
+    for (const item of items) if (item.tone) this.tones.set(item.id, item.tone);
     const seen = new Set<string>();
     const centreY = y - ref / 2 - this.height * 0.02;
 
@@ -210,11 +211,14 @@ export class AxisView {
       node.circle.setAttribute('opacity', alpha.toFixed(2));
       node.circle.setAttribute('fill', entry.item.tone ?? 'currentColor');
 
+      // events: the figure stands on the baseline at a fixed size – time has no true size
+      const figR = markMode ? 8 + 20 * fade(entry.delta) : r;
+      const figCy = markMode ? y - figR - 12 : cy;
       if (node.figure && node.place) {
-        node.place.setAttribute('transform', `translate(${entry.x.toFixed(1)} ${cy.toFixed(1)}) scale(${Math.max(0.5, r).toFixed(2)})`);
+        node.place.setAttribute('transform', `translate(${entry.x.toFixed(1)} ${figCy.toFixed(1)}) scale(${Math.max(0.5, figR).toFixed(2)})`);
         node.place.setAttribute('opacity', alpha.toFixed(2));
-        node.shownAt = { x: entry.x, y: cy };
-        lookAt(node.figure.pupils, ...this.gaze(entry.x, cy));
+        node.shownAt = { x: entry.x, y: figCy };
+        lookAt(node.figure.pupils, ...this.gaze(entry.x, figCy));
       } else {
         node.shownAt = null;
       }
@@ -244,9 +248,9 @@ export class AxisView {
       place(node.label, entry.x, labelY, entry.item.label, alpha);
 
       // speech bubble for the focused figure
-      if (!markMode && options.bubble && options.bubble.id === entry.item.id && node.figure && r < this.height * 0.5 && alpha > 0.5) {
-        const by = Math.max(8, cy - r * 1.14 - 58);
-        this.bubbleNode().set(clamp(entry.x, 90, width - 90), by, options.bubble.text, entry.x, Math.max(by + 40, cy - r * 1.14 - 6));
+      if (options.bubble && options.bubble.id === entry.item.id && node.figure && figR < this.height * 0.5 && alpha > 0.5) {
+        const by = Math.max(8, figCy - figR * 1.14 - 58);
+        this.bubbleNode().set(clamp(entry.x, 90, width - 90), by, options.bubble.text, entry.x, Math.max(by + 40, figCy - figR * 1.14 - 6));
         bubbleShown = true;
       }
     }
@@ -290,6 +294,12 @@ export class AxisView {
     }
   }
 
+  private tones = new Map<string, string>();
+
+  private toneOf(id: string): string {
+    return this.tones.get(id) ?? '#ffd257';
+  }
+
   private bodyFor(id: string): BodyNode {
     return this.bodies.get(id) as BodyNode;
   }
@@ -299,7 +309,14 @@ export class AxisView {
     let node = this.bodies.get(id);
     if (!node) {
       const g = group(this.gBodies, 'body-group');
-      node = { g, circle: makeCircle(g), label: makeText(g, 'body-label'), figure: null, place: null, shownAt: null };
+      const circle = makeCircle(g);
+      const figure = buildFigure(`zeit-${id}`, this.toneOf(id));
+      let place: SVGGElement | null = null;
+      if (figure) {
+        place = svgNode(g, 'g', { class: 'figure-place' });
+        place.appendChild(figure.el);
+      }
+      node = { g, circle, label: makeText(g, 'body-label'), figure, place, shownAt: null };
       this.bodies.set(id, node);
     }
     return node;

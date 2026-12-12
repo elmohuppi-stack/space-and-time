@@ -193,7 +193,23 @@ await page.screenshot({ path: `${shots}/zeit-frueh.png` });
 
 await page.locator('#list button', { hasText: 'Gipfel der Sternentstehung' }).first().click();
 await page.waitForTimeout(200);
+await page.waitForTimeout(900);
 await page.screenshot({ path: `${shots}/zeit.png` });
+
+// comic layer: Tick reacts to the era, stars light up at the peak, figures carry the sun
+const mood = await page.locator('.narrator').getAttribute('data-mood');
+check('Zeit: Tick zeigt zur Sternenära Jubel', mood === 'cheer', `Stimmung ${mood}`);
+const litStars = await page.locator('#stars .sparkle.on').count();
+check('Zeit: am Gipfel leuchten die Sterne', litStars > 40, `${litStars} von 70`);
+await page.locator('#list button', { hasText: 'Die Sonne zündet' }).first().click();
+await page.waitForTimeout(400);
+const quip = await page.locator('#axis .bubble-text').textContent();
+check('Zeit: Sonne hat Figur und Sprechblase', /Sonnenbrille/.test(quip ?? ''), quip ?? '');
+await page.locator('#list button', { hasText: 'Leichte Atomkerne' }).first().click();
+await page.waitForTimeout(300);
+const burst = await page.locator('#burst').evaluate((el) => Number(getComputedStyle(el).opacity));
+const starsEarly = await page.locator('#stars .sparkle.on').count();
+check('Zeit: in der ersten Minute strahlt der Burst, keine Sterne', burst > 0.3 && starsEarly === 0, `Burst ${burst.toFixed(2)}, ${starsEarly} Sterne`);
 
 check('Keine Konsolen- oder Laufzeitfehler', errors.length === 0, errors.slice(0, 2).join(' | '));
 

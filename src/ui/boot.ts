@@ -17,8 +17,8 @@ export interface AppSpec {
   format: (log: number) => string;
   bodies: boolean;
   marks?: boolean;
-  /** decades per second for the tour */
-  tourRate: number;
+  /** seconds the tour rests on each item */
+  dwell?: number;
   /** query parameter that stores the centre, for shareable links */
   queryKey: string;
   /** optional per-frame extra painting (background, star field) */
@@ -52,6 +52,7 @@ export function boot(spec: AppSpec): void {
   const tourButton = id<HTMLButtonElement>('tour');
   const scaleButton = id<HTMLButtonElement>('scale');
 
+  const tourLabel = tourButton?.textContent ?? 'Einmal durch';
   const view = new AxisView(svg, spec.axis);
   let linear = false;
 
@@ -120,6 +121,11 @@ export function boot(spec: AppSpec): void {
     el: stage,
     axis: spec.axis,
     limits: spec.limits,
+    stations: spec.items.map((item) => item.log),
+    dwell: spec.dwell,
+    onTourEnd: () => {
+      if (tourButton) tourButton.textContent = tourLabel;
+    },
     initial: clampWindow(spec.axis, { center: startCenter, half: spec.initial.half }, spec.limits),
     onChange: draw,
   });
@@ -128,10 +134,9 @@ export function boot(spec: AppSpec): void {
   tourButton?.addEventListener('click', () => {
     if (zoom.touring) {
       zoom.stopTour();
-      tourButton.textContent = 'Einmal durch';
       return;
     }
-    zoom.runTour(spec.tourRate);
+    zoom.runTour(Math.max(spec.limits.minHalf, Math.min(2.4, spec.initial.half)));
     tourButton.textContent = 'Stopp';
   });
 

@@ -10,6 +10,8 @@
   <body class="zeit">
     <div class="stage">
       <div id="sky" class="sky" aria-hidden="true"></div>
+      <div id="burst" class="burst" aria-hidden="true"></div>
+      <svg id="stars" class="stars" aria-hidden="true"></svg>
 
       <header class="top">
         <a class="brand" href="./index.html">Raum &amp; Zeit</a>
@@ -22,10 +24,15 @@
         <p id="detail"></p>
       </section>
 
+      <div id="narrator" class="narrator-wrap" aria-hidden="true">
+        <p id="narrator-say" class="narrator-say"></p>
+      </div>
+      <div id="era-card" class="era-card" aria-hidden="true"></div>
+
       <svg id="axis" class="axis" role="slider" tabindex="0" aria-label="Logarithmische Zeitachse"></svg>
 
       <div class="controls">
-        <button id="tour" type="button">Einmal durch (2,5 min)</button>
+        <button id="tour" type="button">Einmal durch (ca. 1,5 min)</button>
         <button id="back" type="button" aria-label="eine Dekade zurück">◀</button>
         <button id="forth" type="button" aria-label="eine Dekade vor">▶</button>
         <button id="scale" type="button" aria-pressed="false">linear</button>

@@ -21,7 +21,7 @@ boot({
   limits: { minHalf: 0.4, maxHalf: axis.decades / 2 },
   format: (log) => formatLogLength(log, 'de'),
   bodies: true,
-  tourRate: 2.5,
+  dwell: 1.8,
   queryKey: 's',
   markerLabel: 'Mensch',
   speak: (item) => {

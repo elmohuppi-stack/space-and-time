@@ -211,11 +211,100 @@ function human(tone: string): Figure {
   return { el, pupils };
 }
 
+function sun(tone: string, shades: boolean, grumpy: boolean): Figure {
+  const el = node(document.createElementNS(SVG_NS, 'g'), 'g');
+  const pupils: Pupil[] = [];
+  const id = `c${uid++}`;
+  const rays = grumpy ? 10 : 14;
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2;
+    const w = 0.14;
+    const x = (r: number, da = 0) => Math.cos(a + da) * r;
+    const y = (r: number, da = 0) => Math.sin(a + da) * r;
+    inked(el, 'path', { d: `M${x(0.7, -w)} ${y(0.7, -w)} L${x(0.98)} ${y(0.98)} L${x(0.7, w)} ${y(0.7, w)} Z` }, grumpy ? '#ff8a6a' : '#ffe27a', 2.5);
+  }
+  inked(el, 'circle', { cx: 0, cy: 0, r: 0.68 }, tone);
+  clip(el, id, (c) => node(c, 'circle', { cx: 0, cy: 0, r: 0.68 }));
+  halftone(el, id, -0.2, 0, 1.3);
+  if (shades) {
+    // the pupils live under the glasses' glare: the sun is cool, but still watches the pointer
+    eye(el, pupils, -0.24, -0.08, 0.2);
+    eye(el, pupils, 0.24, -0.08, 0.2);
+    inked(el, 'path', { d: 'M-0.5 -0.2 H-0.04 V-0.02 Q-0.06 0.12 -0.27 0.12 Q-0.48 0.12 -0.5 -0.02 Z' }, INK, 2);
+    inked(el, 'path', { d: 'M0.04 -0.2 H0.5 V-0.02 Q0.48 0.12 0.27 0.12 Q0.06 0.12 0.04 -0.02 Z' }, INK, 2);
+    node(el, 'path', { d: 'M-0.04 -0.14 H0.04', stroke: INK, 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' });
+    node(el, 'path', { d: 'M-0.42 -0.14 L-0.32 -0.14', stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.7, 'vector-effect': 'non-scaling-stroke' });
+    mouth(el, 'M-0.2 0.3 Q0 0.5 0.22 0.28');
+  } else {
+    eye(el, pupils, -0.24, -0.08, 0.2);
+    eye(el, pupils, 0.24, -0.08, 0.2);
+    brow(el, -0.46, -0.38, -0.08, -0.26);
+    brow(el, 0.46, -0.38, 0.08, -0.26);
+    mouth(el, grumpy ? 'M-0.22 0.4 Q0 0.2 0.22 0.4' : 'M-0.2 0.26 Q0 0.46 0.2 0.26');
+  }
+  return { el, pupils };
+}
+
+function planet(tone: string): Figure {
+  const el = node(document.createElementNS(SVG_NS, 'g'), 'g');
+  const pupils: Pupil[] = [];
+  const id = `c${uid++}`;
+  inked(el, 'circle', { cx: 0, cy: 0, r: 0.9 }, tone);
+  clip(el, id, (c) => node(c, 'circle', { cx: 0, cy: 0, r: 0.9 }));
+  const land = node(el, 'g', { 'clip-path': `url(#${id})` });
+  inked(land, 'path', { d: 'M-0.9 -0.1 Q-0.6 -0.5 -0.3 -0.3 Q-0.1 -0.1 -0.35 0.1 Q-0.6 0.3 -0.9 0.25 Z' }, '#6fcf5b', 2.5);
+  inked(land, 'path', { d: 'M0.35 0.35 Q0.7 0.2 0.95 0.45 Q0.8 0.9 0.4 0.75 Z' }, '#6fcf5b', 2.5);
+  halftone(el, id, -0.4, -0.1, 1.5);
+  eye(el, pupils, -0.26, -0.3, 0.2);
+  eye(el, pupils, 0.26, -0.3, 0.2);
+  mouth(el, 'M-0.2 0.08 Q0 0.28 0.2 0.08');
+  cheeks(el, 0.44, -0.02, 0.1);
+  return { el, pupils };
+}
+
+function cell(tone: string): Figure {
+  const el = node(document.createElementNS(SVG_NS, 'g'), 'g');
+  const pupils: Pupil[] = [];
+  const id = `c${uid++}`;
+  const body = 'M0 -0.8 C0.5 -0.95 0.95 -0.4 0.85 0.1 C0.8 0.7 0.3 0.9 -0.2 0.85 C-0.8 0.8 -0.95 0.2 -0.85 -0.3 C-0.78 -0.65 -0.4 -0.75 0 -0.8 Z';
+  inked(el, 'path', { d: body }, tone);
+  clip(el, id, (c) => node(c, 'path', { d: body }));
+  halftone(el, id, -0.4, -0.1, 1.5);
+  inked(el, 'circle', { cx: 0.5, cy: 0.45, r: 0.12 }, '#fff', 2);
+  inked(el, 'circle', { cx: -0.55, cy: 0.5, r: 0.08 }, '#fff', 2);
+  eye(el, pupils, -0.28, -0.12, 0.26);
+  eye(el, pupils, 0.28, -0.12, 0.26);
+  mouth(el, 'M-0.12 0.3 Q0 0.42 0.12 0.3');
+  cheeks(el, 0.5, 0.2, 0.1);
+  return { el, pupils };
+}
+
+function star(tone: string): Figure {
+  const el = node(document.createElementNS(SVG_NS, 'g'), 'g');
+  const pupils: Pupil[] = [];
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? 1 : 0.5;
+    pts.push(`${(Math.cos(a) * r).toFixed(3)} ${(Math.sin(a) * r).toFixed(3)}`);
+  }
+  inked(el, 'path', { d: `M${pts.join(' L')} Z` }, tone);
+  eye(el, pupils, -0.17, -0.02, 0.15);
+  eye(el, pupils, 0.17, -0.02, 0.15);
+  mouth(el, 'M-0.12 0.22 Q0 0.36 0.12 0.22');
+  return { el, pupils };
+}
+
 const BUILDERS: Record<string, (tone: string) => Figure> = {
   virus,
   bakterium: bacterium,
   apfel: apple,
   mensch: human,
+  'zeit-sonne': (t) => sun(t, true, false),
+  'zeit-roter-riese': (t) => sun(t, false, true),
+  'zeit-erde': planet,
+  'zeit-erstes-leben': cell,
+  'zeit-erste-sterne': star,
 };
 
 export function hasFigure(id: string): boolean {
@@ -297,6 +386,61 @@ export function buildBubble(parent: Element): Bubble {
     },
     hide() {
       el.style.display = 'none';
+    },
+  };
+}
+
+export type Mood = 'shock' | 'wait' | 'cheer' | 'wave' | 'worry' | 'sleep';
+
+export interface Narrator {
+  el: SVGSVGElement;
+  pupils: Pupil[];
+  setMood(mood: Mood): void;
+}
+
+/** A little alarm clock called Tick, who has to watch the whole universe happen. */
+export function buildNarrator(): Narrator {
+  const el = document.createElementNS(SVG_NS, 'svg');
+  el.setAttribute('viewBox', '-70 -90 140 170');
+  el.setAttribute('class', 'narrator');
+  el.setAttribute('aria-hidden', 'true');
+  const pupils: Pupil[] = [];
+  const body = node(el, 'g', { class: 'narrator-body' });
+  // bells and hammer
+  inked(body, 'circle', { cx: -30, cy: -58, r: 15 }, '#ffd257', 3);
+  inked(body, 'circle', { cx: 30, cy: -58, r: 15 }, '#ffd257', 3);
+  // legs
+  inked(body, 'path', { d: 'M-24 50 L-34 72 H-16' }, '#ff8a5c', 3);
+  inked(body, 'path', { d: 'M24 50 L34 72 H16' }, '#ff8a5c', 3);
+  // arms (per mood)
+  const arms = node(body, 'g', { class: 'm-arms' });
+  inked(arms, 'path', { class: 'arm-l', d: 'M-48 8 Q-70 20 -62 40' }, 'none', 5);
+  inked(arms, 'path', { class: 'arm-r', d: 'M48 8 Q70 20 62 40' }, 'none', 5);
+  inked(body, 'circle', { cx: 0, cy: 0, r: 52 }, '#fff3d6', 3.5);
+  inked(body, 'circle', { cx: 0, cy: 0, r: 40 }, '#fffaf0', 2);
+  // clock hands: the only part that is not a face
+  node(body, 'path', { d: 'M0 -34 V-24 M34 0 H24 M0 34 V24 M-34 0 H-24', stroke: INK, 'stroke-width': 3, 'stroke-linecap': 'round' });
+  node(body, 'path', { class: 'hand', d: 'M0 14 V28', stroke: '#ff5d5d', 'stroke-width': 3, 'stroke-linecap': 'round' });
+  eye(body, pupils, -15, -8, 13);
+  eye(body, pupils, 15, -8, 13);
+  // sleepy lids
+  const lids = node(body, 'g', { class: 'm-sleep-lids' });
+  inked(lids, 'path', { d: 'M-28 -8 H-2 V-18 Q-15 -26 -28 -18 Z' }, '#fff3d6', 2.5);
+  inked(lids, 'path', { d: 'M2 -8 H28 V-18 Q15 -26 2 -18 Z' }, '#fff3d6', 2.5);
+  const moods: [Mood, (g: SVGGElement) => void][] = [
+    ['shock', (g) => { brow(g, -26, -30, -8, -34); brow(g, 26, -30, 8, -34); inked(g, 'ellipse', { cx: 0, cy: 22, rx: 7, ry: 10 }, INK, 2); }],
+    ['wait', (g) => { brow(g, -26, -26, -8, -26); brow(g, 26, -26, 8, -26); mouth(g, 'M-10 22 H10'); }],
+    ['cheer', (g) => { brow(g, -26, -32, -8, -28); brow(g, 26, -32, 8, -28); inked(g, 'path', { d: 'M-14 16 Q0 36 14 16 Z' }, '#ff7b8c', 2.5); }],
+    ['wave', (g) => { brow(g, -26, -28, -8, -30); brow(g, 26, -30, 8, -28); mouth(g, 'M-12 18 Q0 32 12 18'); }],
+    ['worry', (g) => { brow(g, -26, -26, -8, -33); brow(g, 26, -26, 8, -33); mouth(g, 'M-10 28 Q0 18 10 28'); }],
+    ['sleep', (g) => { mouth(g, 'M-6 22 Q0 28 6 22'); const z = node(g, 'text', { class: 'zzz', x: 36, y: -44, fill: '#9fb6ff', 'font-size': 22, 'font-weight': 800 }); z.textContent = 'z'; }],
+  ];
+  for (const [name, build] of moods) build(node(body, 'g', { class: `m-${name}` }));
+  return {
+    el,
+    pupils,
+    setMood(mood) {
+      el.setAttribute('data-mood', mood);
     },
   };
 }
