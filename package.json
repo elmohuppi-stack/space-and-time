@@ -1,0 +1,25 @@
+{
+  "name": "space-and-time",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Zwei logarithmische Achsen: Maßstab des Universums und 150 Dekaden Zeit",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "playwright-core": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

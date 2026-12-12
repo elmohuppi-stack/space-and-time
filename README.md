@@ -2,7 +2,17 @@
 
 **Zwei Web-Apps über die Dimensionen der Wirklichkeit: wie groß ist die Welt, und wie alt ist sie.**
 
-> Stand: Konzeptphase · noch kein Code · [konzept-raum.md](konzept-raum.md) · [konzept-zeit.md](konzept-zeit.md)
+> Stand: **M0 und Z0 laufen** – Achsenkern ohne WebGL · Konzepte: [konzept-raum.md](konzept-raum.md) · [konzept-zeit.md](konzept-zeit.md)
+
+```bash
+npm install
+npm run dev        # öffnet index.html mit beiden Apps
+npm test           # 63 Unit-Tests für Achsenmathematik, Formatierung, Kosmologie
+npm run smoke      # 19 Prüfungen im echten Chrome inkl. Screenshots
+npm run build      # rund 13 kB gzip für beide Apps zusammen
+```
+
+Nach `npm run dev` im Browser `http://localhost:5173/zeit.html?t=10.14` aufrufen – der Parameter springt zur Position auf der Achse (in der Raum-App entsprechend `?s=7.11` für die Erde).
 
 | App | Frage | Strecke | Konzept |
 |---|---|---|---|
@@ -36,11 +46,24 @@ Bundle-Größen mit rolldown v1.4.0 (`--minify`, gzip), three 0.187.0:
 
 **Entscheidung:** Die **Raum-App** bekommt three.js (echte 3D-Hero-Objekte, Texturen, Bloom als physikalisches Rückgrat). Die **Zeit-App** bekommt **kein** three.js – dort steht nichts im Raum: HTML + SVG für die Achse, CSS-Gradient für den Himmel nach Temperatur T(t), Canvas2D fürs Sternenfeld.
 
+## Was schon läuft (M0 und Z0)
+
+Beide Achsen sind fahrbar, **ohne ein einziges WebGL-Pixel** – das war der Plan, und er hält:
+
+| | Raum-App | Zeit-App |
+|---|---|---|
+| Achse | 61,7 Dekaden, 35 Objekte | 150,5 Dekaden, 27 Ereignisse |
+| Darstellung | SVG-Lineal + Scheiben, deren Größe wirklich `10^(log − center)` ist | SVG-Lineal + Ereignismarken, Himmel als CSS-Gradient aus T(t) |
+| Bedienung | Mausrad (Zoom zum Zeiger), Ziehen mit Trägheit, Pinch, Tastatur, Tour | dito, dazu linear-Umschalter und Szenario-Vorbereitung |
+| Belegstatus | `gemessen · abgeleitet · modellhaft · theoretisch` | zusätzlich `extrapoliert · spekulativ`, plus Ära und Vergangenheit/Zukunft |
+
+Der Browser-Test hat drei echte Fehler gefunden, die der Unit-Test nicht sah: `setPointerCapture` auf der Bühne schluckte jedes `click` auf Knöpfen und Links, die Drag-Rechnung setzte die Mitte bei jedem Frame fast zurück, und die erste Minute des Universums wurde schwarz statt weißblau gezeichnet, weil die Helligkeit nur an der Sternlicht-Dichte hing.
+
 ## Nächster Schritt
 
-**M0 (Raum) und Z0 (Zeit)** – zusammen ein Abend, und bewusst **ohne WebGL und ohne three.js**: Log-Achse, Zoom-Steuerung mit Trägheit und Zoom-zum-Zeiger, SVG-Lineal, die Meilensteine als Marken.
+**M1 und Z1**: die WebGL-Ebene für die Raum-App (Punktfelder, Bloom, `bench.html` mit gemessener Framerate auf dem Handy) und für die Zeit-App das `cosmology`-Modul mit t ↔ z aus der Friedmann-Gleichung, ~40 Ereignisse als `content/*.json` mit `schema/` und `validate.mjs` nach dem Muster von `history-explorer`.
 
-Abnahmekriterium, bevor ein einziges Objekt modelliert oder gemalt wird: lässt sich diese Achse 90 Sekunden lang flüssig fahren? Fühlt sie sich schlecht an, rettet kein Inhalt und kein Shader die App.
+Offen bleibt die Entscheidung three.js gegen `ogl` – sie fällt anhand der Messung, nicht nach Gefühl.
 
 ## Verwandte Projekte
 

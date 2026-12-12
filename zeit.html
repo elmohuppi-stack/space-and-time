@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>150 Dekaden – Reise durch die Zeit des Universums</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="/src/ui/shell.css" />
+  </head>
+  <body class="zeit">
+    <div class="stage">
+      <div id="sky" class="sky" aria-hidden="true"></div>
+
+      <header class="top">
+        <a class="brand" href="./index.html">Raum &amp; Zeit</a>
+        <h1>150 Dekaden</h1>
+      </header>
+
+      <section class="readout" aria-live="off">
+        <p id="value" class="value">13,8 Milliarden Jahre</p>
+        <p id="position" class="muted"></p>
+        <p id="detail"></p>
+      </section>
+
+      <svg id="axis" class="axis" role="slider" tabindex="0" aria-label="Logarithmische Zeitachse"></svg>
+
+      <div class="controls">
+        <button id="tour" type="button">Einmal durch (2,5 min)</button>
+        <button id="back" type="button" aria-label="eine Dekade zurück">◀</button>
+        <button id="forth" type="button" aria-label="eine Dekade vor">▶</button>
+        <button id="scale" type="button" aria-pressed="false">linear</button>
+        <a class="link" href="./raum.html">zum Maßstab →</a>
+        <span class="hint">Hintergrundfarbe = Temperatur des Universums</span>
+      </div>
+
+      <details class="listwrap">
+        <summary>Alle Ereignisse als Liste</summary>
+        <ol id="list" class="list"></ol>
+      </details>
+    </div>
+    <script type="module" src="/src/zeit/main.ts"></script>
+  </body>
+</html>

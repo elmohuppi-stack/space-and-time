@@ -1,0 +1,278 @@
+import { decadeLabel } from './format';
+import { pxPerDecade, toPx, type DecadeWindow, type LogAxis } from './LogAxis';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export interface AxisItem {
+  id: string;
+  /** log10 of the quantity – the only coordinate the view knows */
+  log: number;
+  label: string;
+  /** optional colour, defaults to the current colour */
+  tone?: string;
+}
+
+export interface ViewOptions {
+  /** draw the discs whose size is 10^(log − centre) */
+  bodies: boolean;
+  /** draw event marks on the baseline instead of discs (time app) */
+  marks?: boolean;
+  /** how a log coordinate is spoken aloud, differs per app */
+  format: (log: number) => string;
+  /**
+   * Optional remapping of coordinates inside the visible window. Identity means
+   * pure logarithmic; a linear warp bunches everything towards the left, which is
+   * the didactic moment of the log/linear switch. Zooming stays in log space.
+   */
+  warp?: (log: number) => number;
+  /** label for the current position, e.g. "heute" */
+  markerLabel?: string;
+}
+
+/**
+ * Renders one logarithmic axis as SVG: decade ruler, labels that thin out when
+ * zoomed out, and – for the space app – discs whose size is the true relative
+ * size of the object at the current zoom.
+ *
+ * The ruler and the discs share one scale, which is the whole point: an object
+ * one decade to the right is drawn ten times as wide and ten pixels-per-decade
+ * further away.
+ */
+export class AxisView {
+  private width = 0;
+  private height = 0;
+  private readonly gRuler: SVGGElement;
+  private readonly gBodies: SVGGElement;
+  private readonly gFrame: SVGGElement;
+  private readonly baselineLine: SVGLineElement;
+  private readonly frameRect: SVGRectElement;
+  private readonly frameLabel: SVGTextElement;
+  private readonly ticks: TickNode[] = [];
+  private readonly bodies: BodyNode[] = [];
+
+  constructor(
+    private readonly svg: SVGSVGElement,
+    private readonly axis: LogAxis,
+  ) {
+    svg.innerHTML = '';
+    this.gRuler = group(svg, 'ruler');
+    this.gBodies = group(svg, 'bodies');
+    this.gFrame = group(svg, 'frame');
+    // created once, then only moved – a frame must not rebuild the DOM
+    this.baselineLine = makeLine(this.gRuler, 'axis-line');
+    this.frameRect = makeRect(this.gFrame, 'ref-frame');
+    this.frameLabel = makeText(this.gFrame, 'ref-label');
+  }
+
+  setSize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    this.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    this.svg.setAttribute('width', String(width));
+    this.svg.setAttribute('height', String(height));
+  }
+
+  /** size of an object that sits exactly in the middle of the view */
+  private reference(): number {
+    return Math.min(this.width * 0.16, this.height * 0.3);
+  }
+
+  private baseline(): number {
+    return this.height * 0.82;
+  }
+
+  render(window: DecadeWindow, items: AxisItem[], options: ViewOptions): void {
+    const { width, height } = this;
+    if (width < 2) return;
+    const pxd = pxPerDecade(width, window);
+    const y = this.baseline();
+    const warp = options.warp ?? ((value: number) => value);
+
+    move(this.baselineLine, 0, y, width, y);
+
+    // ---- decade ticks ----
+    const step = this.axis.tickStep(pxd, width < 620 ? 58 : 76);
+    const from = Math.ceil((window.center - window.half) / step) * step;
+    const to = Math.floor((window.center + window.half) / step) * step;
+    let used = 0;
+    for (let d = from; d <= to + 1e-9; d += step) {
+      const x = toPx(warp(d), window, width);
+      if (x < -20 || x > width + 20) continue;
+      const node = this.tickAt(used++);
+      const major = d % (step * 3) === 0 || step >= 5;
+      const minor = height < 260 ? 10 : 16;
+      const majorLen = height < 260 ? 20 : 30;
+      const len = major ? majorLen : minor;
+      move(node.line, x, y, x, y - len);
+      node.line.setAttribute('class', major ? 'tick major' : 'tick');
+      place(node.label, x, y - len - 5, decadeLabel(d), major ? 1 : 0.66);
+      // 2 and 5 within the decade, only if there is room for them
+      const room = pxd >= 34;
+      node.sub2.style.display = major && room ? '' : 'none';
+      node.sub5.style.display = major && room ? '' : 'none';
+      if (major && room) {
+        const x2 = toPx(warp(d + Math.log10(2)), window, width);
+        const x5 = toPx(warp(d + Math.log10(5)), window, width);
+        move(node.sub2, x2, y, x2, y - len * 0.55);
+        move(node.sub5, x5, y, x5, y - len * 0.55);
+      }
+    }
+    hideFrom(this.ticks, used);
+
+    // ---- reference frame: this box is the current size (only where size means something) ----
+    const ref = this.reference();
+    const fy = y - ref - this.height * 0.34;
+    this.gFrame.style.display = options.bodies ? '' : 'none';
+    this.frameRect.setAttribute('x', (width / 2 - ref).toFixed(1));
+    this.frameRect.setAttribute('y', fy.toFixed(1));
+    this.frameRect.setAttribute('width', (ref * 2).toFixed(1));
+    this.frameRect.setAttribute('height', (ref * 2).toFixed(1));
+    place(this.frameLabel, width / 2, fy - 8, options.format(window.center), 1);
+
+    // ---- bodies or event marks ----
+    let shown = 0;
+    const markMode = !options.bodies && options.marks === true;
+    if (options.bodies || markMode) {
+      const maxR = this.height * 0.34;
+      const reach = markMode ? window.half * 0.98 + 0.3 : 2.1;
+      const sorted = items
+        .map((item) => ({ item, delta: item.log - window.center, x: toPx(warp(item.log), window, width) }))
+        .filter((entry) => Math.abs(entry.delta) < reach && entry.x > -80 && entry.x < width + 80)
+        // discs: farthest first, so the big ones stay behind. marks: nearest first,
+        // so the label closest to the centre wins the fight for space.
+        .sort((a, b) => (markMode ? Math.abs(a.delta) - Math.abs(b.delta) : Math.abs(b.delta) - Math.abs(a.delta)));
+
+      const taken: { x: number; half: number }[] = [];
+
+      for (const entry of sorted) {
+        const node = this.bodyAt(shown++);
+        const alpha = markMode ? 0.35 + 0.65 * fade(entry.delta) : fade(entry.delta);
+        const r = markMode
+          ? 2.5 + 4.5 * fade(entry.delta)
+          : Math.min(maxR, ref * Math.pow(10, Math.max(-2.4, entry.delta)));
+        const cy = markMode ? y : y - ref / 2 - this.height * 0.02;
+        node.circle.setAttribute('cx', entry.x.toFixed(1));
+        node.circle.setAttribute('cy', cy.toFixed(1));
+        node.circle.setAttribute('r', Math.max(1, r).toFixed(1));
+        node.circle.setAttribute('opacity', alpha.toFixed(2));
+        node.circle.setAttribute('fill', entry.item.tone ?? 'currentColor');
+
+        // decluttering: labels need each other's real width, estimated from the
+        // glyph count (measuring per frame would force a layout every 16 ms)
+        const halfText = (entry.item.label.length * 6.2) / 2;
+        const collides = taken.some((slot) => Math.abs(slot.x - entry.x) < slot.half + halfText + 10);
+        const showLabel = !collides && entry.x > halfText + 6 && entry.x < width - halfText - 6 && taken.length < 14;
+        if (showLabel) taken.push({ x: entry.x, half: halfText });
+        node.label.style.display = showLabel ? '' : 'none';
+        const labelY = markMode ? y + 18 : Math.min(this.height - 6, cy + r + 14);
+        place(node.label, entry.x, labelY, entry.item.label, alpha);
+      }
+    }
+    hideFrom(this.bodies, shown);
+  }
+
+  private tickAt(index: number): TickNode {
+    let node = this.ticks[index];
+    if (!node) {
+      const g = group(this.gRuler, 'tick-group');
+      node = this.ticks[index] = {
+        g,
+        line: makeLine(g, 'tick'),
+        label: makeText(g, 'tick-label'),
+        sub2: makeLine(g, 'tick sub'),
+        sub5: makeLine(g, 'tick sub'),
+      };
+    }
+    node.g.style.display = '';
+    return node;
+  }
+
+  private bodyAt(index: number): BodyNode {
+    let node = this.bodies[index];
+    if (!node) {
+      const g = group(this.gBodies, 'body-group');
+      node = this.bodies[index] = { g, circle: makeCircle(g), label: makeText(g, 'body-label') };
+    }
+    node.g.style.display = '';
+    return node;
+  }
+}
+
+/** Objects fade in about half a decade before they reach the centre. */
+export function fade(delta: number): number {
+  const a = Math.abs(delta);
+  if (a < 0.45) return 1;
+  if (a > 1.9) return 0;
+  const t = (1.9 - a) / (1.9 - 0.45);
+  return t * t * (3 - 2 * t);
+}
+
+interface TickNode {
+  g: SVGGElement;
+  line: SVGLineElement;
+  label: SVGTextElement;
+  sub2: SVGLineElement;
+  sub5: SVGLineElement;
+}
+
+interface BodyNode {
+  g: SVGGElement;
+  circle: SVGCircleElement;
+  label: SVGTextElement;
+}
+
+type Pooled = { g: SVGGElement };
+
+function hideFrom(pool: Pooled[], used: number): void {
+  for (let i = used; i < pool.length; i++) if (pool[i]) pool[i].g.style.display = 'none';
+}
+
+function group(parent: Element, name: string): SVGGElement {
+  const g = document.createElementNS(SVG_NS, 'g');
+  g.setAttribute('class', name);
+  parent.appendChild(g);
+  return g;
+}
+
+function makeLine(parent: Element, cls: string): SVGLineElement {
+  const el = document.createElementNS(SVG_NS, 'line');
+  el.setAttribute('class', cls);
+  parent.appendChild(el);
+  return el;
+}
+
+function move(el: SVGLineElement, x1: number, y1: number, x2: number, y2: number): void {
+  el.setAttribute('x1', x1.toFixed(1));
+  el.setAttribute('y1', y1.toFixed(1));
+  el.setAttribute('x2', x2.toFixed(1));
+  el.setAttribute('y2', y2.toFixed(1));
+}
+
+function makeText(parent: Element, cls: string): SVGTextElement {
+  const el = document.createElementNS(SVG_NS, 'text');
+  el.setAttribute('class', cls);
+  el.setAttribute('text-anchor', 'middle');
+  parent.appendChild(el);
+  return el;
+}
+
+function place(el: SVGTextElement, x: number, y: number, content: string, opacity: number): void {
+  el.setAttribute('x', x.toFixed(1));
+  el.setAttribute('y', y.toFixed(1));
+  el.setAttribute('opacity', opacity.toFixed(2));
+  if (el.textContent !== content) el.textContent = content;
+}
+
+function makeRect(parent: Element, cls: string): SVGRectElement {
+  const el = document.createElementNS(SVG_NS, 'rect');
+  el.setAttribute('class', cls);
+  parent.appendChild(el);
+  return el;
+}
+
+function makeCircle(parent: Element): SVGCircleElement {
+  const el = document.createElementNS(SVG_NS, 'circle');
+  el.setAttribute('class', 'body');
+  parent.appendChild(el);
+  return el;
+}

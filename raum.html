@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maßstab des Universums – 62 Zehnerpotenzen</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="/src/ui/shell.css" />
+  </head>
+  <body>
+    <div class="stage">
+      <div id="sky" class="sky" aria-hidden="true"></div>
+
+      <header class="top">
+        <a class="brand" href="./index.html">Raum &amp; Zeit</a>
+        <h1>Maßstab des Universums</h1>
+      </header>
+
+      <section class="readout" aria-live="off">
+        <p id="value" class="value">1 m</p>
+        <p id="position" class="muted"></p>
+        <p id="detail"></p>
+      </section>
+
+      <svg id="axis" class="axis" role="slider" tabindex="0" aria-label="Logarithmische Größenskala"></svg>
+
+      <div class="controls">
+        <button id="tour" type="button">Einmal durch</button>
+        <button id="back" type="button" aria-label="eine Dekade kleiner">◀</button>
+        <button id="forth" type="button" aria-label="eine Dekade größer">▶</button>
+        <a class="link" href="./zeit.html">zur Zeitreise →</a>
+        <span class="hint">Mausrad zoomt zur Zeigerposition · Ziehen schiebt · ← → · Leertaste Tour</span>
+      </div>
+
+      <details class="listwrap">
+        <summary>Alle Größen als Liste</summary>
+        <ol id="list" class="list"></ol>
+      </details>
+    </div>
+    <script type="module" src="/src/raum/main.ts"></script>
+  </body>
+</html>
