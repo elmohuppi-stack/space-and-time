@@ -88,6 +88,26 @@ await page.waitForTimeout(150);
 const earthValue = await readout();
 check('Raum: Klick in die Liste springt zur Erde', /km/.test(earthValue) && earthValue !== listBefore, `${listBefore} → ${earthValue}`);
 
+// truth test for the one promise the app makes: ratios must stay exact, no clipping
+await page.goto(`${base}raum.html?s=7.105`, { waitUntil: 'load' });
+await page.waitForSelector('#axis .body-group', { state: 'attached' });
+const discs = await page.$$eval('#axis .body-group', (groups) =>
+  groups
+    .filter((g) => g.style.display !== 'none')
+    .map((g) => ({
+      label: g.querySelector('text')?.textContent ?? '',
+      r: Number(g.querySelector('circle').getAttribute('r')),
+    })),
+);
+const radius = (name) => discs.find((d) => d.label === name)?.r ?? 0;
+const earth = radius('Erde');
+const jupiter = radius('Jupiter');
+// Jupiter / Earth = 10^(8.145 - 7.105) = 11,05 – a clipped disc would show ~1,1
+check('Raum: Verhältnis Jupiter zu Erde stimmt auf dem Bildschirm', earth > 0 && Math.abs(jupiter / earth - 11.05) < 1.2, `r Erde ${earth.toFixed(0)} px, r Jupiter ${jupiter.toFixed(0)} px → Faktor ${(jupiter / earth).toFixed(1)}`);
+
+const frame = await page.locator('#axis .ref-frame').getAttribute('width');
+check('Raum: Referenzrahmen = Größe des mittleren Objekts', Math.abs(Number(frame) - 2 * earth) < 1.5, `Rahmen ${frame} px, Erde-Durchmesser ${(2 * earth).toFixed(1)} px`);
+
 await page.evaluate(() => {
   window.__frames = 0;
   const tick = () => {

@@ -55,8 +55,9 @@ export class AxisView {
     private readonly axis: LogAxis,
   ) {
     svg.innerHTML = '';
-    this.gRuler = group(svg, 'ruler');
+    // bodies first, so the ruler stays readable when an object is larger than the screen
     this.gBodies = group(svg, 'bodies');
+    this.gRuler = group(svg, 'ruler');
     this.gFrame = group(svg, 'frame');
     // created once, then only moved – a frame must not rebuild the DOM
     this.baselineLine = makeLine(this.gRuler, 'axis-line');
@@ -119,8 +120,30 @@ export class AxisView {
     }
     hideFrom(this.ticks, used);
 
+    // ---- what is visible right now ----
+    let shown = 0;
+    const markMode = !options.bodies && options.marks === true;
+    const baseRef = this.reference();
+    const reach = markMode ? window.half * 0.98 + 0.3 : 2.1;
+    const visible = (options.bodies || markMode)
+      ? items
+          .map((item) => ({ item, delta: item.log - window.center, x: toPx(warp(item.log), window, width) }))
+          .filter((entry) => Math.abs(entry.delta) < reach && entry.x > -80 && entry.x < width + 80)
+          // discs: farthest first, so the big ones stay behind. marks: nearest first,
+          // so the label closest to the centre wins the fight for space.
+          .sort((a, b) => (markMode ? Math.abs(a.delta) - Math.abs(b.delta) : Math.abs(b.delta) - Math.abs(a.delta)))
+      : [];
+
+    /**
+     * True scale, always: the centre object gets the reference size and everything
+     * else is 10^(delta) times that. Big objects run past the top edge – which is
+     * honest, because they really are larger than the screen. Clamping the radius
+     * instead was the bug this line replaces: Jupiter then looked barely bigger
+     * than the Earth while the app promises exact ratios.
+     */
+    const ref = baseRef;
+
     // ---- reference frame: this box is the current size (only where size means something) ----
-    const ref = this.reference();
     const fy = y - ref - this.height * 0.34;
     this.gFrame.style.display = options.bodies ? '' : 'none';
     this.frameRect.setAttribute('x', (width / 2 - ref).toFixed(1));
@@ -130,43 +153,28 @@ export class AxisView {
     place(this.frameLabel, width / 2, fy - 8, options.format(window.center), 1);
 
     // ---- bodies or event marks ----
-    let shown = 0;
-    const markMode = !options.bodies && options.marks === true;
-    if (options.bodies || markMode) {
-      const maxR = this.height * 0.34;
-      const reach = markMode ? window.half * 0.98 + 0.3 : 2.1;
-      const sorted = items
-        .map((item) => ({ item, delta: item.log - window.center, x: toPx(warp(item.log), window, width) }))
-        .filter((entry) => Math.abs(entry.delta) < reach && entry.x > -80 && entry.x < width + 80)
-        // discs: farthest first, so the big ones stay behind. marks: nearest first,
-        // so the label closest to the centre wins the fight for space.
-        .sort((a, b) => (markMode ? Math.abs(a.delta) - Math.abs(b.delta) : Math.abs(b.delta) - Math.abs(a.delta)));
+    const taken: { x: number; half: number }[] = [];
 
-      const taken: { x: number; half: number }[] = [];
+    for (const entry of visible) {
+      const node = this.bodyAt(shown++);
+      const alpha = markMode ? 0.35 + 0.65 * fade(entry.delta) : fade(entry.delta);
+      const r = markMode ? 2.5 + 4.5 * fade(entry.delta) : ref * Math.pow(10, Math.max(-2.4, entry.delta));
+      const cy = markMode ? y : y - ref / 2 - this.height * 0.02;
+      node.circle.setAttribute('cx', entry.x.toFixed(1));
+      node.circle.setAttribute('cy', cy.toFixed(1));
+      node.circle.setAttribute('r', Math.max(1, r).toFixed(1));
+      node.circle.setAttribute('opacity', alpha.toFixed(2));
+      node.circle.setAttribute('fill', entry.item.tone ?? 'currentColor');
 
-      for (const entry of sorted) {
-        const node = this.bodyAt(shown++);
-        const alpha = markMode ? 0.35 + 0.65 * fade(entry.delta) : fade(entry.delta);
-        const r = markMode
-          ? 2.5 + 4.5 * fade(entry.delta)
-          : Math.min(maxR, ref * Math.pow(10, Math.max(-2.4, entry.delta)));
-        const cy = markMode ? y : y - ref / 2 - this.height * 0.02;
-        node.circle.setAttribute('cx', entry.x.toFixed(1));
-        node.circle.setAttribute('cy', cy.toFixed(1));
-        node.circle.setAttribute('r', Math.max(1, r).toFixed(1));
-        node.circle.setAttribute('opacity', alpha.toFixed(2));
-        node.circle.setAttribute('fill', entry.item.tone ?? 'currentColor');
-
-        // decluttering: labels need each other's real width, estimated from the
-        // glyph count (measuring per frame would force a layout every 16 ms)
-        const halfText = (entry.item.label.length * 6.2) / 2;
-        const collides = taken.some((slot) => Math.abs(slot.x - entry.x) < slot.half + halfText + 10);
-        const showLabel = !collides && entry.x > halfText + 6 && entry.x < width - halfText - 6 && taken.length < 14;
-        if (showLabel) taken.push({ x: entry.x, half: halfText });
-        node.label.style.display = showLabel ? '' : 'none';
-        const labelY = markMode ? y + 18 : Math.min(this.height - 6, cy + r + 14);
-        place(node.label, entry.x, labelY, entry.item.label, alpha);
-      }
+      // decluttering: labels need each other's real width, estimated from the
+      // glyph count (measuring per frame would force a layout every 16 ms)
+      const halfText = (entry.item.label.length * 6.2) / 2;
+      const collides = taken.some((slot) => Math.abs(slot.x - entry.x) < slot.half + halfText + 10);
+      const showLabel = !collides && entry.x > halfText + 6 && entry.x < width - halfText - 6 && taken.length < 14;
+      if (showLabel) taken.push({ x: entry.x, half: halfText });
+      node.label.style.display = showLabel ? '' : 'none';
+      const labelY = markMode ? y + 18 : Math.min(this.height - 6, cy + r + 14);
+      place(node.label, entry.x, labelY, entry.item.label, alpha);
     }
     hideFrom(this.bodies, shown);
   }

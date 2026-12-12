@@ -155,6 +155,8 @@ body {
   /* dragging the axis must not select its labels */
   user-select: none;
   -webkit-user-select: none;
+  /* true scale means objects may run past the edge – that is the point */
+  overflow: hidden;
 }
 
 .axis:focus-visible {
