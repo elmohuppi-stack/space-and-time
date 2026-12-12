@@ -27,6 +27,8 @@ export interface AppSpec {
   describe?: (item: AxisItem | null) => Detail | null;
   /** label of the current position, e.g. "heute" */
   markerLabel?: string;
+  /** what the nearest figure says, computed from the data */
+  speak?: (item: AxisItem) => string | null;
 }
 
 function id<T extends Element>(name: string): T | null {
@@ -75,6 +77,13 @@ export function boot(spec: AppSpec): void {
     return bestDelta < 0.7 ? best : null;
   };
 
+  function speech(window: DecadeWindow): { id: string; text: string } | null {
+    if (!spec.speak) return null;
+    const near = nearestOf(window);
+    const text = near ? spec.speak(near) : null;
+    return near && text ? { id: near.id, text } : null;
+  }
+
   function draw(window: DecadeWindow): void {
     view.render(window, spec.items, {
       bodies: spec.bodies,
@@ -82,6 +91,7 @@ export function boot(spec: AppSpec): void {
       format: spec.format,
       warp: warpFor(window),
       markerLabel: spec.markerLabel,
+      bubble: speech(window),
     });
 
     const nearest = nearestOf(window);

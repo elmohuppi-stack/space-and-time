@@ -24,6 +24,14 @@ boot({
   tourRate: 2.5,
   queryKey: 's',
   markerLabel: 'Mensch',
+  speak: (item) => {
+    const me = byId.get(item.id);
+    if (!me) return null;
+    const bigger = SPACE_OBJECTS.filter((o) => o.metres > me.metres * 1.5).sort((a, b) => a.metres - b.metres)[0];
+    if (!bigger) return 'Ich bin der Größte hier!';
+    const times = bigger.metres / me.metres;
+    return `Da drüben: ${bigger.label}, ${formatTimes(times)}-mal so groß wie ich!`;
+  },
   describe: (item) => {
     if (!item) return null;
     const object = byId.get(item.id);
@@ -40,3 +48,11 @@ boot({
     sky.style.background = skyGradient(mixTones(weights, [16, 20, 38], 0.8), Math.min(1, light));
   },
 });
+
+/** 5 → "5", 22.3 → "22", 3e5 → "300.000": two significant figures, spoken in German */
+function formatTimes(times: number): string {
+  if (times < 10) return String(Math.round(times * 10) / 10).replace('.', ',');
+  const digits = Math.floor(Math.log10(times)) - 1;
+  const rounded = Math.round(times / 10 ** digits) * 10 ** digits;
+  return rounded >= 1e7 ? `10^${Math.round(Math.log10(times))}` : rounded.toLocaleString('de-DE');
+}

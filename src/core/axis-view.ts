@@ -1,5 +1,6 @@
 import { decadeLabel } from './format';
 import { pxPerDecade, toPx, type DecadeWindow, type LogAxis } from './LogAxis';
+import { buildBubble, buildFigure, buildGiantEyes, lookAt, node as svgNode, type Bubble, type Figure, type Pupil } from '../ui/figures';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -27,6 +28,8 @@ export interface ViewOptions {
   warp?: (log: number) => number;
   /** label for the current position, e.g. "heute" */
   markerLabel?: string;
+  /** what the focused figure says, in a speech bubble (space app) */
+  bubble?: { id: string; text: string } | null;
 }
 
 /**
@@ -48,7 +51,10 @@ export class AxisView {
   private readonly frameRect: SVGRectElement;
   private readonly frameLabel: SVGTextElement;
   private readonly ticks: TickNode[] = [];
-  private readonly bodies: BodyNode[] = [];
+  private readonly bodies = new Map<string, BodyNode>();
+  private bubble: Bubble | null = null;
+  private focusId = '';
+  private pointer: { x: number; y: number } | null = null;
 
   constructor(
     private readonly svg: SVGSVGElement,
@@ -63,6 +69,23 @@ export class AxisView {
     this.baselineLine = makeLine(this.gRuler, 'axis-line');
     this.frameRect = makeRect(this.gFrame, 'ref-frame');
     this.frameLabel = makeText(this.gFrame, 'ref-label');
+    window.addEventListener('pointermove', (event) => {
+      const box = this.svg.getBoundingClientRect();
+      this.pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
+      this.glance();
+    });
+  }
+
+  /** pupils follow the pointer between full renders, too */
+  private glance(): void {
+    for (const node of this.bodies.values()) {
+      if (node.shownAt && node.figure) lookAt(node.figure.pupils, ...this.gaze(node.shownAt.x, node.shownAt.y));
+    }
+  }
+
+  private gaze(x: number, y: number): [number, number] {
+    const target = this.pointer ?? { x: this.width * 0.7, y: this.height * 0.25 };
+    return [target.x - x, target.y - y];
   }
 
   setSize(width: number, height: number): void {
@@ -121,7 +144,6 @@ export class AxisView {
     hideFrom(this.ticks, used);
 
     // ---- what is visible right now ----
-    let shown = 0;
     const markMode = !options.bodies && options.marks === true;
     const baseRef = this.reference();
     const reach = markMode ? window.half * 0.98 + 0.3 : 2.1;
@@ -153,18 +175,63 @@ export class AxisView {
     place(this.frameLabel, width / 2, fy - 8, options.format(window.center), 1);
 
     // ---- bodies or event marks ----
+    let bubbleShown = false;
     const taken: { x: number; half: number }[] = [];
+    if (!markMode && options.bodies) this.ensureBodies(items);
+    const seen = new Set<string>();
+    const centreY = y - ref / 2 - this.height * 0.02;
+
+    // the nearest too-large neighbour that really covers the picture shows its eyes
+    let giantId = '';
+    let giantDelta = Infinity;
+    if (!markMode) {
+      const ey = this.height * 0.34;
+      for (const entry of visible) {
+        const r = ref * Math.pow(10, Math.max(-2.4, entry.delta));
+        if (r < this.height * 0.7 || fade(entry.delta) < 0.25) continue;
+        const ex = clamp(entry.x, 120, width - 120);
+        if (Math.hypot(ex - entry.x, ey - centreY) < r && Math.abs(entry.delta) < giantDelta) {
+          giantDelta = Math.abs(entry.delta);
+          giantId = entry.item.id;
+        }
+      }
+    }
 
     for (const entry of visible) {
-      const node = this.bodyAt(shown++);
+      const node = markMode ? this.markAt(entry.item.id) : this.bodyFor(entry.item.id);
+      seen.add(entry.item.id);
+      node.g.style.display = '';
       const alpha = markMode ? 0.35 + 0.65 * fade(entry.delta) : fade(entry.delta);
       const r = markMode ? 2.5 + 4.5 * fade(entry.delta) : ref * Math.pow(10, Math.max(-2.4, entry.delta));
-      const cy = markMode ? y : y - ref / 2 - this.height * 0.02;
+      const cy = markMode ? y : centreY;
       node.circle.setAttribute('cx', entry.x.toFixed(1));
       node.circle.setAttribute('cy', cy.toFixed(1));
       node.circle.setAttribute('r', Math.max(1, r).toFixed(1));
       node.circle.setAttribute('opacity', alpha.toFixed(2));
       node.circle.setAttribute('fill', entry.item.tone ?? 'currentColor');
+
+      if (node.figure && node.place) {
+        node.place.setAttribute('transform', `translate(${entry.x.toFixed(1)} ${cy.toFixed(1)}) scale(${Math.max(0.5, r).toFixed(2)})`);
+        node.place.setAttribute('opacity', alpha.toFixed(2));
+        node.shownAt = { x: entry.x, y: cy };
+        lookAt(node.figure.pupils, ...this.gaze(entry.x, cy));
+      } else {
+        node.shownAt = null;
+      }
+
+      if (node.giant) {
+        const on = entry.item.id === giantId;
+        node.giant.el.style.display = on ? '' : 'none';
+        if (on) {
+          const ex = clamp(entry.x, 120, width - 120);
+          const ey = this.height * 0.34;
+          node.giantInner?.setAttribute('transform', `translate(${ex.toFixed(1)} ${ey.toFixed(1)})`);
+          lookAt(node.giant.pupils, width / 2 - ex, centreY - ey);
+        }
+      } else if (entry.item.id === giantId) {
+        node.giant = buildGiantEyes(node.g);
+        node.giantInner = node.giant.el.querySelector('.giant-inner');
+      }
 
       // decluttering: labels need each other's real width, estimated from the
       // glyph count (measuring per frame would force a layout every 16 ms)
@@ -175,8 +242,67 @@ export class AxisView {
       node.label.style.display = showLabel ? '' : 'none';
       const labelY = markMode ? y + 18 : Math.min(this.height - 6, cy + r + 14);
       place(node.label, entry.x, labelY, entry.item.label, alpha);
+
+      // speech bubble for the focused figure
+      if (!markMode && options.bubble && options.bubble.id === entry.item.id && node.figure && r < this.height * 0.5 && alpha > 0.5) {
+        const by = Math.max(8, cy - r * 1.14 - 58);
+        this.bubbleNode().set(clamp(entry.x, 90, width - 90), by, options.bubble.text, entry.x, Math.max(by + 40, cy - r * 1.14 - 6));
+        bubbleShown = true;
+      }
     }
-    hideFrom(this.bodies, shown);
+
+    if (!bubbleShown) this.bubble?.hide();
+    this.pop(options.bubble?.id ?? '');
+    for (const [id, node] of this.bodies) {
+      if (!seen.has(id)) node.g.style.display = 'none';
+    }
+  }
+
+  private bubbleNode(): Bubble {
+    return (this.bubble ??= buildBubble(this.svg));
+  }
+
+  /** squash and stretch: a short hop whenever another figure takes the focus */
+  private pop(id: string): void {
+    if (id === this.focusId) return;
+    this.focusId = id;
+    const el = this.bodies.get(id)?.figure?.el;
+    if (!el) return;
+    el.classList.remove('pop');
+    void el.getBoundingClientRect();
+    el.classList.add('pop');
+  }
+
+  /** every object gets its node once, big ones first so small ones are drawn in front */
+  private ensureBodies(items: AxisItem[]): void {
+    if (this.bodies.size > 0) return;
+    for (const item of [...items].sort((a, b) => b.log - a.log)) {
+      const g = group(this.gBodies, 'body-group');
+      const circle = makeCircle(g);
+      const figure = buildFigure(item.id, item.tone ?? '#ffffff');
+      let place: SVGGElement | null = null;
+      if (figure) {
+        place = svgNode(g, 'g', { class: 'figure-place' });
+        place.appendChild(figure.el);
+        circle.setAttribute('class', 'body ghost');
+      }
+      this.bodies.set(item.id, { g, circle, label: makeText(g, 'body-label'), figure, place, shownAt: null });
+    }
+  }
+
+  private bodyFor(id: string): BodyNode {
+    return this.bodies.get(id) as BodyNode;
+  }
+
+  /** event marks (time app) share the keyed pool but have no figures */
+  private markAt(id: string): BodyNode {
+    let node = this.bodies.get(id);
+    if (!node) {
+      const g = group(this.gBodies, 'body-group');
+      node = { g, circle: makeCircle(g), label: makeText(g, 'body-label'), figure: null, place: null, shownAt: null };
+      this.bodies.set(id, node);
+    }
+    return node;
   }
 
   private tickAt(index: number): TickNode {
@@ -190,16 +316,6 @@ export class AxisView {
         sub2: makeLine(g, 'tick sub'),
         sub5: makeLine(g, 'tick sub'),
       };
-    }
-    node.g.style.display = '';
-    return node;
-  }
-
-  private bodyAt(index: number): BodyNode {
-    let node = this.bodies[index];
-    if (!node) {
-      const g = group(this.gBodies, 'body-group');
-      node = this.bodies[index] = { g, circle: makeCircle(g), label: makeText(g, 'body-label') };
     }
     node.g.style.display = '';
     return node;
@@ -227,6 +343,15 @@ interface BodyNode {
   g: SVGGElement;
   circle: SVGCircleElement;
   label: SVGTextElement;
+  figure: Figure | null;
+  place: SVGGElement | null;
+  shownAt: { x: number; y: number } | null;
+  giant?: { el: SVGGElement; pupils: Pupil[] };
+  giantInner?: Element | null;
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
 }
 
 type Pooled = { g: SVGGElement };

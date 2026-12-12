@@ -387,3 +387,80 @@ body.portal h1 {
     transition: none;
   }
 }
+
+/* ---------- comic layer ---------- */
+.axis .body-label {
+  paint-order: stroke;
+  stroke: rgba(10, 8, 20, 0.85);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-weight: 600;
+}
+
+/* the true-size disc stays as a faint outline behind a figure: the measurement, not the drawing */
+.axis .body.ghost {
+  fill: none !important;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-dasharray: 3 5;
+}
+
+.axis .figure {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.axis .figure.pop {
+  animation: squash 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes squash {
+  0% { transform: scale(1.18, 0.8); }
+  35% { transform: scale(0.88, 1.18); }
+  65% { transform: scale(1.05, 0.96); }
+  100% { transform: scale(1, 1); }
+}
+
+.axis .blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: blink 4.6s infinite;
+}
+
+.axis .figure-place .blink:nth-of-type(2) { animation-delay: 0.04s; }
+
+@keyframes blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.08); }
+}
+
+.axis .giant-eyes {
+  pointer-events: none;
+}
+
+.axis .bubble {
+  pointer-events: none;
+  animation: bubble-in 0.25s ease-out;
+}
+
+.axis .bubble-text {
+  fill: #1b1426;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: "Comic Neue", "Comic Sans MS", "Chalkboard SE", ui-rounded, system-ui, sans-serif;
+}
+
+@keyframes bubble-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tag {
+  transform: rotate(-3deg);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .axis .blink,
+  .axis .figure.pop,
+  .axis .bubble { animation: none; }
+}
