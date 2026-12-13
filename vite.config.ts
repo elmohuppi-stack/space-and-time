@@ -12,6 +12,7 @@ export default defineConfig({
         index: './index.html',
         raum: './raum.html',
         zeit: './zeit.html',
+        quellen: './quellen.html',
       },
     },
   },

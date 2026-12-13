@@ -366,6 +366,92 @@ body.portal h1 {
   color: inherit;
 }
 
+/* Rechtliches und Rückweg in der Kopfzeile der beiden Apps */
+.legal {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legal a {
+  color: inherit;
+}
+
+.legal a:hover {
+  color: var(--fg);
+}
+
+/* ---------- Quellenseite: langer Text, normales Scrollen ---------- */
+
+body.sources {
+  height: auto;
+  min-height: 100%;
+  background: radial-gradient(120% 100% at 50% 0%, #10182f 0%, #05070f 60%);
+}
+
+body.sources main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 24px 22px 56px;
+}
+
+body.sources h1 {
+  font-size: 28px;
+  margin: 14px 0 10px;
+}
+
+body.sources h2 {
+  font-size: 20px;
+  margin: 34px 0 6px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(238, 242, 255, 0.15);
+}
+
+body.sources h3 {
+  font-size: 15px;
+  margin: 20px 0 4px;
+  color: var(--accent);
+}
+
+body.sources ul {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+body.sources li {
+  margin: 6px 0;
+}
+
+body.sources a {
+  color: #bcd2ff;
+}
+
+.crumbs {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.crumbs a {
+  color: inherit;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 10px 0;
+}
+
+.levels dt {
+  font-weight: 600;
+}
+
+.levels dd {
+  margin: 0;
+  color: #c6cfe4;
+}
+
 @media (max-width: 640px) {
   .listwrap {
     position: static;

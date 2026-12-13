@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "to-science": "bash scripts/to-science.sh"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

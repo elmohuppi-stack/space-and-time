@@ -72,3 +72,48 @@ describe('time data', () => {
     expect(ratio).toBeCloseTo(0.403, 2);
   });
 });
+
+// Werte, die beim Abgleich mit den Quellen (quellen.html) korrigiert wurden.
+// Die Tests halten fest, was geprüft ist, damit es nicht unbemerkt zurückkippt.
+describe('checked against sources', () => {
+  const MPC = 3.0857e22;
+  const timeById = new Map(TIME_EVENTS.map((event) => [event.id, event]));
+  const yearsAgo = (id: string): number => 13.8e9 - timeById.get(id)!.years;
+
+  it('gives the observable universe as a diameter of 93 billion light years', () => {
+    const ly = 9.4607e15;
+    expect(byId.get('beobachtbares-universum')!.metres / ly / 1e9).toBeCloseTo(93, -1);
+  });
+
+  it('gives Laniakea about 160 Mpc across (Tully et al. 2014)', () => {
+    expect(byId.get('laniakea')!.metres / MPC).toBeGreaterThan(150);
+    expect(byId.get('laniakea')!.metres / MPC).toBeLessThan(170);
+  });
+
+  it('keeps the Virgo cluster core at a few Mpc, below Laniakea', () => {
+    const mpc = byId.get('virgo')!.metres / MPC;
+    expect(mpc).toBeGreaterThan(2);
+    expect(mpc).toBeLessThan(5);
+  });
+
+  it('dates the Great Oxidation 2.1 to 2.4 billion years ago', () => {
+    expect(yearsAgo('sauerstoff')).toBeGreaterThan(2.1e9);
+    expect(yearsAgo('sauerstoff')).toBeLessThan(2.4e9);
+  });
+
+  it('ends reionisation about one billion years after the Big Bang', () => {
+    expect(timeById.get('reionisierung')!.years).toBeGreaterThan(0.9e9);
+    expect(timeById.get('reionisierung')!.years).toBeLessThan(1.1e9);
+  });
+
+  it('lets the oceans go 1 to 1.5 billion years from now', () => {
+    const fromNow = timeById.get('ozeane-verdunsten')!.years - 13.8e9;
+    expect(fromNow).toBeGreaterThanOrEqual(1e9);
+    expect(fromNow).toBeLessThanOrEqual(1.5e9);
+  });
+
+  it('refers to the draft files in no card note', () => {
+    const notes = [...SPACE_OBJECTS, ...TIME_EVENTS].map((item) => item.note ?? '');
+    for (const note of notes) expect(note).not.toMatch(/\b(space|time)\.md\b/);
+  });
+});

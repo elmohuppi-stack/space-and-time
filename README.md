@@ -73,5 +73,23 @@ Offen bleibt die Entscheidung three.js gegen `ogl` – sie fällt anhand der Mes
 
 ## Zwei offene Baustellen vor dem ersten Code
 
-1. **Quellen.** Alle Links in `space.md` und `time.md` sind `images.openai.com/static-rsc-4/…`-Proxy-URLs aus einem ChatGPT-Export: nicht zitierfähig und vermutlich temporär. Vor dem Befüllen der Inhaltsdateien durch Originalbelege ersetzen. Der Faktencheck hat schon Korrekturen ergeben (Sonne 10⁹·¹⁴ m, erste Galaxien ~3·10⁸ Jahre statt 400–500 Mio., Weißer Zwerg bei +7,5 bis +8 Mrd. Jahren, Protonenzerfall nur als Untergrenze τ > 2,4·10³⁴ Jahre belegt).
+1. **Quellen** (Stand 13.12.2026 für die Daten in `src/data/` abgeglichen, nicht fachlich begutachtet). Alle Links in `space.md` und `time.md` sind `images.openai.com/static-rsc-4/…`-Proxy-URLs aus einem ChatGPT-Export: nicht zitierfähig und vermutlich temporär. Diese Rohentwürfe gelten nicht als Beleg. Maßgeblich ist [quellen.html](quellen.html), die in der App unter „Quellen“ erreichbar ist. Der Abgleich hat weitere Fehler gefunden und behoben: Laniakea (160 Mpc statt 480 Mpc), Virgo-Haufen (rund 3,5 Mpc statt 20 Mpc), beobachtbares Universum (93 Mrd. Lj ist der Durchmesser, nicht der Radius), Große Oxidation (vor 2,4–2,1 Mrd. Jahren, nicht 1,4), Ende der Reionisierung (rund 1 Mrd. Jahre statt 0,5), Ozeane (+1 bis +1,5 Mrd. Jahre) und die Andromeda-Kollision (nach Sawala u. a. 2025 nur noch etwa 50 % Wahrscheinlichkeit). Dazu mehrere Größen, bei denen Radius und Durchmesser vermischt waren, und Notizen, die auf `space.md` und `time.md` verwiesen. Neue Werte brauchen einen Eintrag in `quellen.html`.
 2. **Lizenz.** Noch unentschieden. Das Muster aus `history-explorer` bietet sich an: Code MIT (`LICENSE`), Inhalte separat (`LICENSE-CONTENT.md`, z. B. CC BY-SA 4.0 – was auch zu den für `lichtjahre` geplanten HYG-Daten passt).
+
+## In Science & Fun
+
+Ausgeliefert werden die beiden Apps auf Science & Fun unter
+[science.elmarhepp.de/apps/space-and-time/](https://science.elmarhepp.de/apps/space-and-time/).
+Dort liegt nur der fertige Build, mit relativen Pfaden und ohne Zugriff auf fremde Server.
+Aktualisieren:
+
+```bash
+npm run to-science   # Typen, Tests, Build, dann ../science-and-fun/apps/space-and-time/ komplett ersetzen
+cd ../science-and-fun
+git add apps/space-and-time && git commit -m "Raum & Zeit: … (space-and-time <commit>)"
+git push && ./deploy.sh main elmarhepp
+```
+
+Das Repo `science-and-fun` muss dazu neben diesem liegen. Im Commit dort den Commit von hier nennen.
+Die Links „← Science & Fun“ und „Datenschutz“ zeigen relativ auf `../../index.html` und `../../datenschutz.html`;
+außerhalb von Science & Fun führen sie ins Leere.
