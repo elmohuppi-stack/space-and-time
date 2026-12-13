@@ -86,18 +86,27 @@ function cheeks(parent: Element, x: number, y: number, r: number): void {
   node(parent, 'ellipse', { cx: x, cy: y, rx: r, ry: r * 0.7, fill: '#ff6b8b', opacity: 0.45 });
 }
 
-/** halftone dots, the print-comic signature, clipped to the body they decorate */
+/**
+ * Halftone dots, the print-comic signature, clipped to the body they decorate.
+ * One tiled pattern instead of ~50 circles per figure: the same look, a fraction of
+ * the DOM, and nothing to repaint per frame.
+ */
 function halftone(parent: Element, clipId: string, cx: number, cy: number, span: number): void {
-  const g = node(parent, 'g', { 'clip-path': `url(#${clipId})`, opacity: 0.22 });
   const step = span / 5;
-  for (let row = 0; row < 7; row++) {
-    for (let col = 0; col < 7; col++) {
-      const x = cx - span * 0.6 + col * step + (row % 2 ? step / 2 : 0);
-      const y = cy + row * step * 0.8 - span * 0.1;
-      const falloff = Math.max(0.1, (row + 1) / 7);
-      node(g, 'circle', { cx: x, cy: y, r: step * 0.28 * falloff, fill: INK });
-    }
-  }
+  const pattern = `${clipId}-dots`;
+  const defs = node(parent, 'defs');
+  const tile = node(defs, 'pattern', { id: pattern, width: step, height: step * 1.6, patternUnits: 'userSpaceOnUse' });
+  const r = step * 0.28;
+  node(tile, 'circle', { cx: step * 0.25, cy: step * 0.4, r, fill: INK });
+  node(tile, 'circle', { cx: step * 0.75, cy: step * 1.2, r, fill: INK });
+  const g = node(parent, 'g', { 'clip-path': `url(#${clipId})`, opacity: 0.22 });
+  node(g, 'rect', {
+    x: cx - span * 1.2,
+    y: cy - span * 1.2,
+    width: span * 2.4,
+    height: span * 2.4,
+    fill: `url(#${pattern})`,
+  });
 }
 
 function clip(parent: Element, id: string, build: (clip: SVGClipPathElement) => void): void {

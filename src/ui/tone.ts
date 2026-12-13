@@ -33,9 +33,17 @@ export function mixTones(items: Weighted[], fallback: [number, number, number], 
   return `rgb(${Math.round(r * scale)}, ${Math.round(g * scale)}, ${Math.round(b * scale)})`;
 }
 
-/** A vertical gradient that reads as "depth" rather than as a flat colour. */
-export function skyGradient(color: string, bright: number): string {
+/**
+ * Sets the sky as two colour stops. Gradients cannot be interpolated by CSS, so
+ * the stops are custom properties (registered as <color> in shell.css) that
+ * transition smoothly. Writing the same value again is skipped entirely.
+ */
+const lastSky = new WeakMap<HTMLElement, string>();
+export function applySky(el: HTMLElement, color: string, bright: number): void {
   const edgeAlpha = 1 - Math.min(0.7, bright * 0.45);
-  const edge = `rgba(3, 4, 10, ${edgeAlpha.toFixed(2)})`;
-  return `radial-gradient(125% 90% at 50% 26%, ${color} 0%, ${edge} 82%)`;
+  const key = `${color}|${edgeAlpha.toFixed(2)}`;
+  if (lastSky.get(el) === key) return;
+  lastSky.set(el, key);
+  el.style.setProperty('--sky-core', color);
+  el.style.setProperty('--sky-edge', `rgba(3, 4, 10, ${edgeAlpha.toFixed(2)})`);
 }

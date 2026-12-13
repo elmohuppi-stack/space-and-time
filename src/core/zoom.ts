@@ -37,7 +37,8 @@ interface Tour {
   half: number;
 }
 
-const smooth = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** sine ease: no kink in the speed curve, unlike a cubic that peaks sharply */
+const easeInOutSine = (t: number): number => -(Math.cos(Math.PI * t) - 1) / 2;
 
 /**
  * Input handling for a logarithmic axis: wheel zoom that keeps the value under
@@ -287,7 +288,9 @@ export class ZoomController {
     const distance = Math.abs(tour.stops[tour.index] - tour.from);
     tour.phase = 'glide';
     tour.elapsed = 0;
-    tour.duration = Math.min(3, 0.8 + 0.55 * Math.sqrt(distance));
+    // longer flights get more time, but the time grows slowly: the view zooms out
+    // with the distance (see stepTour), so the speed on screen stays calm
+    tour.duration = Math.min(3.4, 1.2 + 0.9 * Math.log10(1 + distance));
   }
 
   private stepTour(dt: number): void {
@@ -297,9 +300,16 @@ export class ZoomController {
     const target = tour.stops[tour.index];
     if (tour.phase === 'glide') {
       const t = Math.min(1, tour.elapsed / tour.duration);
-      // the view breathes out in the middle of a long flight, so the jump reads as travel
-      const breath = 1 + 0.3 * Math.sin(Math.PI * t) * Math.min(1, Math.abs(target - tour.from) / 4);
-      this.set({ center: tour.from + (target - tour.from) * smooth(t), half: tour.half * breath });
+      const distance = Math.abs(target - tour.from);
+      // mid-flight the window widens to about 1.2× the distance, so a long jump is
+      // seen as travel and the stations glide past at a steady pace on screen.
+      // The lift is sin(πt): zero at both ends, so the hand-over to a dwell is seamless.
+      const peak = Math.min(this.opts.limits.maxHalf, Math.max(tour.half, 0.6 * distance));
+      const lift = Math.sin(Math.PI * t);
+      this.set({
+        center: tour.from + (target - tour.from) * easeInOutSine(t),
+        half: tour.half + (peak - tour.half) * lift,
+      });
       if (t >= 1) {
         tour.phase = 'dwell';
         tour.elapsed = 0;

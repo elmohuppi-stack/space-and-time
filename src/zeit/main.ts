@@ -1,9 +1,9 @@
 import { LogAxis } from '../core/LogAxis';
-import { cmbKelvin, epochColor, skyGlow, starLightDensity } from '../core/cosmology';
+import { epochColor, skyGlow } from '../core/cosmology';
 import { formatLogYears } from '../core/format';
 import { ERAS, NOW_LOG, TIME_AXIS, TIME_EVENTS } from '../data/time';
 import { boot } from '../ui/boot';
-import { skyGradient } from '../ui/tone';
+import { applySky } from '../ui/tone';
 import { startComic } from './comic';
 
 const axis = new LogAxis(TIME_AXIS.min, TIME_AXIS.max, 'Jahre');
@@ -50,13 +50,10 @@ boot({
   },
   decorate: (window) => {
     if (!sky) return;
-    const light = starLightDensity(window.center);
     // hue from the temperature of the universe, brightness from whichever source
     // is actually shining: the hot background in the first minutes, starlight later
     const glow = skyGlow(window.center);
-    sky.style.background = skyGradient(epochColor(window.center, 0.25 + 0.75 * glow), glow);
-    sky.style.setProperty('--kelvin', `${Math.round(cmbKelvin(window.center))} K`);
-    sky.style.setProperty('--light', light.toFixed(3));
+    applySky(sky, epochColor(window.center, 0.25 + 0.75 * glow), glow);
     comic(window.center);
   },
 });

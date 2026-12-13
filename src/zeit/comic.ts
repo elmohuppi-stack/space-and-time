@@ -1,6 +1,6 @@
 import { radiationGlow, starLightDensity } from '../core/cosmology';
 import { ERAS, TIME_EVENTS, type Era } from '../data/time';
-import { buildNarrator, lookAt, node, type Mood, type Narrator } from '../ui/figures';
+import { buildNarrator, lookAt, type Mood, type Narrator } from '../ui/figures';
 
 /** Which mood and which line Tick has for each era. The lines stay honest about models. */
 const SCRIPT: Record<Era, { mood: Mood; say: string }> = {
@@ -44,7 +44,7 @@ function rng(seed: number): () => number {
  */
 export function startComic(): (center: number) => void {
   const burst = document.getElementById('burst');
-  const stars = document.getElementById('stars') as SVGSVGElement | null;
+  const stars = document.getElementById('stars');
   const wrap = document.getElementById('narrator');
   const say = document.getElementById('narrator-say');
   const card = document.getElementById('era-card');
@@ -55,14 +55,13 @@ export function startComic(): (center: number) => void {
     const x = random() * 100;
     const y = 4 + random() * 58;
     const size = 4 + random() * 6;
-    const el = node(stars, 'path', {
-      class: 'sparkle',
-      d: 'M0 -1 Q0.12 -0.12 1 0 Q0.12 0.12 0 1 Q-0.12 0.12 -1 0 Q-0.12 -0.12 0 -1 Z',
-    });
+    const el = document.createElement('div');
+    el.className = 'sparkle';
     el.style.setProperty('--x', `${x.toFixed(2)}%`);
     el.style.setProperty('--y', `${y.toFixed(2)}%`);
-    el.style.setProperty("--s", size.toFixed(1));
+    el.style.setProperty('--s', `${size.toFixed(1)}px`);
     el.style.setProperty('--d', `${(random() * 4).toFixed(2)}s`);
+    stars.appendChild(el);
     return { el, threshold: 0.04 + random() * 0.9 };
   });
 

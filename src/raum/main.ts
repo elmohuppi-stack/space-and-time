@@ -3,7 +3,7 @@ import { fade } from '../core/axis-view';
 import { formatLogLength } from '../core/format';
 import { SPACE_AXIS, SPACE_OBJECTS } from '../data/space';
 import { boot } from '../ui/boot';
-import { mixTones, skyGradient } from '../ui/tone';
+import { applySky, mixTones } from '../ui/tone';
 
 const axis = new LogAxis(SPACE_AXIS.min, SPACE_AXIS.max, 'm');
 const byId = new Map(SPACE_OBJECTS.map((object) => [object.id, object]));
@@ -45,7 +45,7 @@ boot({
       weight: fade(object.log - window.center),
     }));
     const light = weights.reduce((sum, entry) => sum + entry.weight, 0) / 2;
-    sky.style.background = skyGradient(mixTones(weights, [16, 20, 38], 0.8), Math.min(1, light));
+    applySky(sky, mixTones(weights, [16, 20, 38], 0.8), Math.min(1, light));
   },
 });
 
